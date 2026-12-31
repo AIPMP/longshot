@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1d2a1a">
+  <meta name="description" content="롱샷 - 바람을 읽고 수백 m 밖 동물을 한 발로 맞히는 3D 정밀 저격 사냥 웹게임">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="롱샷">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="/manifest.json">
+  <title>롱샷 - 3D 정밀 저격 사냥</title>
+  <!-- aipmp-og: 링크 미리보기(카페·카톡). 고칠 때는 G:\Project\GameLauncher\tools\og_tags.py -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://aipmp.github.io/longshot/">
+  <meta property="og:site_name" content="AIPMP 놀이터">
+  <meta property="og:title" content="롱샷">
+  <meta property="og:description" content="바람을 읽고, 숨을 참고, 방아쇠를 — 무료·광고 없음, PC·안드로이드·아이폰에서 바로 즐겨요. AIPMP 놀이터">
+  <meta property="og:image" content="https://aipmp.github.io/og/longshot.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="ko_KR">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="롱샷">
+  <meta name="twitter:description" content="바람을 읽고, 숨을 참고, 방아쇠를 — 무료·광고 없음, PC·안드로이드·아이폰에서 바로 즐겨요. AIPMP 놀이터">
+  <meta name="twitter:image" content="https://aipmp.github.io/og/longshot.png">
+  <!-- /aipmp-og -->
+  <!-- 앱 껍데기 시작 (원본: AppShell) -->
+  <script>
+(function () {
+  // 앱으로 설치·전체화면·종료·뒤로 가기 공통 모듈 (원본: G:\Project\AppShell\src\app_shell.js — 여기서 고치지 말 것)
+  var APP = 'longshot', TITLE = '롱샷', ACCENT = '#B9801E';
+  var TALK = 'https://cafe.naver.com/myvb/68555';   // 이 게임의 카페 게시글(비어 있으면 '개발자에게 한마디' 버튼을 숨긴다)
+  var EXIT = '#1B2A24,#C9A45A,#F2D58A'.split(',');   // 종료 팝업 색: 바탕, 테두리, 제목 (게임마다 다르다)
+  var ua = navigator.userAgent, mq = function (m) { return matchMedia('(display-mode: ' + m + ')').matches; };
+  var android = /Android/i.test(ua), ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var wv = /; wv\)/.test(ua), mobile = android || ios;
+  var inapp = /NAVER\(|KAKAOTALK|FBAN|FBAV|Instagram|Line\//i.test(ua);
+  // 켤 때 한 번만 정한다(실행 중 전체화면을 켜고 꺼도 바뀌지 않게). PC 브라우저의 F11 은 앱이 아니다.
+  var isApp = !wv && (navigator.standalone === true || mq('standalone') || mq('minimal-ui') || (mobile && mq('fullscreen')));
+  // 설치하는 앱은 게임 런처(https://aipmp.github.io/) 하나뿐이다. 게임의 manifest 도 런처 것을 가리킨다.
+  // 그래서 앱 창에서 열린 게임은 언제나 런처 안이고, 종료하면 창을 닫지 않고 런처로 돌아간다.
+  var LAUNCHER = '/';
+  var bip = null;   // 이 페이지에서 받은 설치 신호 = 런처 설치
+  addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); bip = e; });
+  addEventListener('appinstalled', function () { bip = null; });
+
+  var viaL = isApp;
+  var S = window.aipmpShell = { isApp: isApp, inLauncher: viaL, canExit: isApp, canOffer: !wv, canTalk: !!TALK, onBack: null };
+
+  // 앱(런처 창)일 때는 방문 기록을 쌓지 않는다(런처의 [종료]로 창이 닫히게). 안드로이드 뒤로 가기는 CloseWatcher 로 받는다.
+  if (isApp && !ios && (!android || 'CloseWatcher' in window)) {
+    history.pushState = function (s, t, u) { return history.replaceState(s, t, u); };
+    if (android) watch();
+  }
+  function watch() {
+    var w;
+    try { w = new CloseWatcher(); } catch (e) { return; }
+    w.onclose = function () { watch(); back(); };
+  }
+  function back() {
+    if (dlg) { closeDlg(); return; }
+    if (S.onBack) S.onBack(); else S.confirmExit();
+  }
+
+  // ── 화면 방향 고정(안드로이드의 런처 앱·전체화면) ──
+  // 'portrait' 세로, 'landscape' 가로, 'any' 자유. 게임 안에서 바꿀 때는 aipmpShell.orient('any') 처럼 부른다.
+  var dir = 'portrait';
+  function lockDir() {
+    var o = screen.orientation;
+    if (!android || !o || !o.lock || !(isApp || document.fullscreenElement)) return;
+    try { if (dir === 'any') o.unlock(); else o.lock(dir + '-primary').catch(function () {}); } catch (e) {}
+  }
+  S.orient = function (d) { dir = d; lockDir(); };
+  lockDir();
+  addEventListener('pageshow', lockDir);
+  document.addEventListener('fullscreenchange', lockDir);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) lockDir(); });
+
+  // ── 대화상자(크기 고정, 내용은 가운데 영역에서만 스크롤) ──
+  var dlg = null;
+  function el(tag, css, text) { var e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; return e; }
+  function closeDlg() { if (dlg) { dlg.remove(); dlg = null; } }
+  function layer() {
+    var d = el('div', 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(8,10,24,.66);' +
+      'font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;touch-action:auto');
+    d.id = 'aipmp-dialog';
+    ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'touchend', 'touchmove', 'mousedown', 'mouseup', 'mousemove', 'wheel', 'click']
+      .forEach(function (n) { d.addEventListener(n, function (e) { e.stopPropagation(); }); });
+    return d;
+  }
+  function open(title, h, fill, buttons) {
+    closeDlg();
+    dlg = layer();
+    var box = el('div', 'box-sizing:border-box;display:flex;flex-direction:column;width:min(340px,90vw);height:min(' + h + 'px,88vh);border-radius:20px;overflow:hidden;' +
+      'background:linear-gradient(180deg,#2b3152,#1b2038);border:2px solid ' + ACCENT + ';box-shadow:0 16px 44px rgba(0,0,0,.55);color:#f3f4ff');
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', title);
+    box.appendChild(el('div', 'flex:none;padding:13px 16px;font-size:18px;font-weight:800;text-align:center;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);background:' + ACCENT, title));
+    var body = el('div', 'flex:1;min-height:0;overflow:auto;padding:16px 18px;font-size:15px;line-height:1.6;word-break:keep-all');
+    fill(body); box.appendChild(body);
+    var foot = el('div', 'flex:none;display:flex;gap:10px;padding:12px 16px 16px');
+    buttons.forEach(function (b) {
+      var x = el('button', 'flex:1;height:46px;border-radius:12px;font-weight:800;font-size:15px;font-family:inherit;cursor:pointer;color:#fff;border:1px solid rgba(255,255,255,.28);' +
+        'text-shadow:0 1px 2px rgba(0,0,0,.5);background:' + (b.main ? ACCENT : '#454d75'), b.t);
+      x.onclick = b.f; foot.appendChild(x);
+    });
+    box.appendChild(foot); dlg.appendChild(box); document.body.appendChild(dlg);
+  }
+  addEventListener('keydown', function (e) {
+    if (!dlg) return;
+    e.stopImmediatePropagation();
+    if (e.key === 'Escape') { e.preventDefault(); closeDlg(); }
+  }, true);
+  function p(b, t, css) { b.appendChild(el('p', 'margin:0 0 10px;' + (css || ''), t)); }
+  function steps(b, a) { a.forEach(function (t, i) { p(b, (i + 1) + '. ' + t, 'padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.09)'); }); }
+
+  // ── 종료 ──
+  // 런처가 늦게 떠도 멈춘 것처럼 보이지 않게 안내를 깔고, 답이 없으면 다시 연결한다.
+  var leaving = 0;
+  S.closeNow = function () {
+    if (leaving) return;
+    closeDlg();
+    var d = layer(), n = 0; leaving = 1;
+    d.style.background = EXIT[0];
+    var box = el('div', 'width:270px;height:190px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;color:#fff;line-height:1.5');
+    box.setAttribute('role', 'status');
+    var ring = el('div', 'width:44px;height:44px;box-sizing:border-box;border-radius:50%;border:4px solid rgba(255,255,255,.22);border-top-color:' + EXIT[2]);
+    if (ring.animate) ring.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 900, iterations: Infinity });
+    var msg = el('div', 'height:48px;font-size:16px;font-weight:800;white-space:pre-line', '게임 런처로 돌아가는 중…');
+    var again = el('button', 'visibility:hidden;width:170px;height:46px;border-radius:12px;font-size:15px;font-weight:800;font-family:inherit;cursor:pointer;color:#fff;background:rgba(255,255,255,.1);border:1.5px solid ' + EXIT[1], '다시 연결');
+    box.appendChild(ring); box.appendChild(msg); box.appendChild(again); d.appendChild(box); document.body.appendChild(d);
+    function go() { n++; location.replace(LAUNCHER + (n > 1 ? '?r=' + Date.now() : '')); }
+    function slow() { msg.textContent = '연결이 늦어지고 있어요.\n인터넷을 확인해 주세요.'; again.style.visibility = 'visible'; }
+    again.onclick = function () { msg.textContent = '게임 런처로 돌아가는 중…'; again.style.visibility = 'hidden'; clearTimeout(t); t = setTimeout(slow, 5000); go(); };
+    var t = setTimeout(function () { go(); t = setTimeout(slow, 4000); }, 4000);
+    addEventListener('pageshow', function (e) { if (e.persisted) { clearTimeout(t); d.remove(); leaving = 0; } }, { once: true });
+    setTimeout(go, 60);   // 안내를 먼저 그린 뒤 떠난다
+  };
+  // 모든 게임이 같은 크기·문구(백대맞고 기준: 폭 270, 전원 아이콘 + 종료, [아니오][종료]). 색만 게임에 맞춘다.
+  S.confirmExit = function () {
+    closeDlg();
+    dlg = layer();
+    var RED = '#FF6B5E';
+    var box = el('div', 'box-sizing:border-box;width:270px;height:158px;padding:18px 20px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;' +
+      'background:' + EXIT[0] + ';border:2px solid ' + EXIT[1] + ';box-shadow:0 8px 24px rgba(0,0,0,.7);color:#fff;line-height:1.3');
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', '종료');
+    var head = el('div', 'display:flex;align-items:center;gap:8px;font-size:16px;font-weight:900;letter-spacing:2px;color:' + EXIT[2]);
+    head.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="' + RED + '" stroke-width="2.2" stroke-linecap="round"><path d="M12 4v8M7.4 6.6a7.5 7.5 0 1 0 9.2 0"/></svg>';
+    head.appendChild(el('span', '', '종료'));
+    box.appendChild(head);
+    box.appendChild(el('div', 'font-size:15px;font-weight:700;text-align:center', '게임을 종료할까요?'));
+    var foot = el('div', 'display:flex;gap:12px');
+    [['아니오', 'rgba(255,255,255,.75)', 'rgba(255,255,255,.06)', closeDlg], ['종료', RED, 'rgba(255,107,94,.22)', S.closeNow]].forEach(function (b) {
+      var x = el('button', 'min-width:86px;height:40px;padding:0 20px;border-radius:8px;font-size:14px;font-weight:800;font-family:inherit;cursor:pointer;border:1.4px solid ' + b[1] + ';color:' + b[1] + ';background:' + b[2], b[0]);
+      x.onclick = b[3]; foot.appendChild(x);
+    });
+    box.appendChild(foot); dlg.appendChild(box); document.body.appendChild(dlg);
+  };
+
+  // ── 개발자에게 한마디: 이 게임의 카페 게시글을 새 창(탭)으로 연다. 게임은 뒤에 그대로 남는다 ──
+  S.openTalk = function () {
+    if (!TALK) return;
+    var w = window.open(TALK, '_blank');
+    if (w) { try { w.opener = null; } catch (e) {} return; }
+    open('개발자에게 한마디', 260, function (b) {   // 새 창이 막혔을 때
+      p(b, '새 창이 열리지 않았어요. 아래 [카페 열기]를 누르면 이 화면에서 카페 글로 넘어가요.');
+    }, [{ t: '닫기', f: closeDlg }, { t: '카페 열기', main: true, f: function () { location.href = TALK; } }]);
+  };
+
+  // ── 전체화면 ──
+  function fsOk() { return !!document.documentElement.requestFullscreen && !(ios && !/iPad|Macintosh/.test(ua)); }
+  function toggleFs() {
+    closeDlg();
+    if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () {});
+  }
+
+  // ── 설치 안내 ──
+  S.openInstall = function () {
+    var fsBtn = { t: document.fullscreenElement ? '전체화면 끄기' : '전체화면 켜기', main: isApp, f: toggleFs };
+    var close = { t: '닫기', f: closeDlg };
+    if (viaL) {
+      return open('런처에서 실행 중', 400, function (b) {
+        p(b, '게임 런처 안에서 전체화면으로 실행하고 있어요. 따로 설치하지 않아도 돼요.');
+        p(b, '첫 화면의 [종료] 버튼이나 뒤로 가기로 런처에 돌아갈 수 있어요.');
+        if (!mobile && fsOk()) p(b, '창 제목줄까지 없애려면 [전체화면 켜기]를 누르세요. 끌 때는 Esc 키를 누르면 돼요.');
+      }, mobile || !fsOk() ? [close] : [close, fsBtn]);
+    }
+    var direct = !inapp && (bip || (!mobile && typeof navigator.install === 'function'));
+    var btns = [close];
+    if (direct) btns.push({ t: '런처 설치', main: true, f: install });
+    else btns.push({ t: '런처 열기', main: true, f: function () { location.href = LAUNCHER + '?install'; } });
+    open('런처 설치', 400, function (b) {
+      p(b, 'AIPMP 게임 런처를 설치하면 ' + TITLE + '과(와) 다른 게임들을 주소창 없이 전체화면으로 즐길 수 있어요. 아이콘 하나로 모든 게임을 열어요.');
+      if (inapp) { p(b, '지금 화면에서는 설치할 수 없어요.', 'font-weight:800;color:#ffd66b'); steps(b, ['메뉴에서 [다른 브라우저로 열기]를 누르세요.', (ios ? '사파리' : '크롬') + '에서 다시 이 버튼을 누르세요.']); }
+      else if (direct) p(b, '아래 [런처 설치]를 누르면 브라우저가 한 번 더 물어봐요. 거기서 [설치]를 누르세요.');
+      else if (ios) steps(b, ['아래 [런처 열기]를 누르세요.', '사파리 공유 버튼(네모에서 위로 나온 화살표) → [홈 화면에 추가]', '홈 화면의 AIPMP 게임 아이콘으로 여세요.']);
+      else p(b, '아래 [런처 열기]를 누르면 설치 방법을 알려 드려요.');
+      if (ios) p(b, '아이폰은 앱과 사파리의 저장 기록이 따로예요. 하던 게임이 있으면 먼저 백업해 두세요.', 'font-size:13px;color:#ffd66b');
+      else if (!mobile && fsOk()) p(b, '설치하지 않아도 F11 키를 누르면 전체화면이 돼요.', 'font-size:13px;opacity:.8');
+    }, btns);
+  };
+  function install() {
+    var done = function () { closeDlg(); };
+    if (bip) { var e = bip; bip = null; e.prompt(); e.userChoice.then(function (r) { if (r.outcome !== 'accepted') bip = null; done(); }, done); }
+    else navigator.install().then(done, done);
+  }
+})();
+  </script>
+  <!-- 앱 껍데기 끝 -->
+  <script type="module" crossorigin src="/longshot/assets/index-D4M85f0E.js"></script>
+  <link rel="stylesheet" crossorigin href="/longshot/assets/index-DN7lVtbo.css">
+</head>
+<body>
+  <div id="boot">
+    <div class="boot-logo">롱샷<small>LONG SHOT</small></div>
+    <div class="boot-bar"><i id="bootFill"></i></div>
+    <div class="boot-msg" id="bootMsg">사냥터 준비 중…</div>
+  </div>
+  <canvas id="gl"></canvas>
+  <canvas id="hud"></canvas>
+  <div id="ui"></div>
+  <!-- 접속 카운터 (통계: VisitStats). GitHub Pages 주소에서 열렸을 때만 센다. -->
+  <script>
+    (function () {
+      try {
+        if (!/\.github\.io$/.test(location.hostname)) return;
+        var APP = 'longshot';
+        var today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+        var isNew = false;
+        try {
+          var k = 'vc_day_' + APP;
+          if (localStorage.getItem(k) !== today) { localStorage.setItem(k, today); isNew = true; }
+        } catch (e) {}
+        var src = /; wv\)/.test(navigator.userAgent) ? 'apk' : 'web';
+        fetch('https://fderhgftwfsbaumlkxxe.supabase.co/rest/v1/rpc/track_visit', {
+          method: 'POST', keepalive: true,
+          headers: { 'apikey': 'sb_publishable_CegmHgYuVKWcXKoV54fiKg_ylq3F2xL', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ p_app: APP, p_src: src, p_new: isNew })
+        }).catch(function () {});
+      } catch (e) {}
+    })();
+  </script>
+  <!-- v1(Flutter)이 남긴 서비스 워커를 지운다: 예전 판이 캐시에서 계속 뜨지 않게 -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); }).catch(function () {});
+    }
+  </script>
+</body>
+</html>

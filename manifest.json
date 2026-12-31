@@ -1,0 +1,42 @@
+{
+  "name": "롱샷",
+  "short_name": "롱샷",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#12202E",
+  "theme_color": "#1d2a1a",
+  "description": "롱샷 - 바람을 읽는 3D 정밀 저격 사냥 웹게임",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/Icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/Icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/Icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/Icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "/longshot/",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  }
+}
